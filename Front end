@@ -1,0 +1,327 @@
+
+frontend/package.json
+--------------------
+{
+  "name": "ecwa-academy-frontend",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev -p 3000",
+    "build": "next build",
+    "start": "next start -p 3000",
+    "lint": "next lint"
+  },
+  "dependencies": {
+    "next": "14.0.0",
+    "react": "18.2.0",
+    "react-dom": "18.2.0",
+    "swr": "^2.1.0",
+    "axios": "^1.4.0"
+  },
+  "devDependencies": {
+    "@types/react": "18.2.21",
+    "@types/node": "20.4.2",
+    "typescript": "5.3.3",
+    "eslint": "8.50.0",
+    "eslint-config-next": "14.0.0"
+  }
+}
+
+frontend/tsconfig.json
+----------------------
+{
+  "compilerOptions": {
+    "target": "ES2020",
+    "lib": ["DOM", "DOM.Iterable", "ESNext"],
+    "allowJs": false,
+    "skipLibCheck": true,
+    "strict": true,
+    "forceConsistentCasingInFileNames": true,
+    "noEmit": true,
+    "module": "ESNext",
+    "moduleResolution": "Node",
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "jsx": "react-jsx"
+  },
+  "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx"],
+  "exclude": ["node_modules"]
+}
+
+frontend/next.config.js
+-----------------------
+/** @type {import('next').NextConfig} */
+const nextConfig = {
+  reactStrictMode: true,
+};
+module.exports = nextConfig;
+
+frontend/.eslintrc.json
+----------------------
+{
+  "extends": "next"
+}
+
+frontend/.env.local.example
+---------------------------
+NEXT_PUBLIC_API_BASE_URL=http://localhost:4000/api
+NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY=pk_test_replace
+
+frontend/public/favicon.ico
+---------------------------
+(placeholder - add your favicon file)
+
+frontend/pages/_app.tsx
+-----------------------
+import '../styles/globals.css';
+import type { AppProps } from 'next/app';
+
+export default function App({ Component, pageProps }: AppProps) {
+  return <Component {...pageProps} />;
+}
+
+frontend/pages/index.tsx
+------------------------
+import Link from 'next/link';
+import Layout from '../components/Layout';
+import useSWR from 'swr';
+import { fetcher } from '../lib/api';
+
+export default function Home() {
+  const { data } = useSWR('/courses', fetcher);
+  const courses = data?.courses || [];
+  return (
+    <Layout>
+      <h1>ECWA Academy</h1>
+      <p>Welcome — sample courses</p>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+        {courses.map((c: any) => (
+          <div key={c.id} style={{ border: '1px solid #ddd', padding: 12 }}>
+            <h3>{c.title}</h3>
+            <p>{c.description}</p>
+            <p>Price: ₦{(c.price / 100).toFixed(2)}</p>
+            <Link href={`/courses/${c.id}`}>View</Link>
+          </div>
+        ))}
+      </div>
+    </Layout>
+  );
+}
+
+frontend/pages/login.tsx
+------------------------
+import { useState } from 'react';
+import Router from 'next/router';
+import Layout from '../components/Layout';
+import { apiPost } from '../lib/api';
+
+export default function Login() {
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+
+  async function submit(e: any) {
+    e.preventDefault();
+    const res = await apiPost('/auth/login', { email, password });
+    if (res.token) {
+      localStorage.setItem('token', res.token);
+      Router.push('/dashboard');
+    } else alert(res.error || 'Login failed');
+  }
+
+  return (
+    <Layout>
+      <h2>Login</h2>
+      <form onSubmit={submit}>
+        <input placeholder="Email" value={email} onChange={(e)=>setEmail(e.target.value)} />
+        <input placeholder="Password" type="password" value={password} onChange={(e)=>setPassword(e.target.value)} />
+        <button>Login</button>
+      </form>
+    </Layout>
+  );
+}
+
+frontend/pages/register.tsx
+---------------------------
+import { useState } from 'react';
+import Router from 'next/router';
+import Layout from '../components/Layout';
+import { apiPost } from '../lib/api';
+
+export default function Register() {
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+
+  async function submit(e: any) {
+    e.preventDefault();
+    const res = await apiPost('/auth/register', { email, password });
+    if (res.token) {
+      localStorage.setItem('token', res.token);
+      Router.push('/dashboard');
+    } else alert(res.error || 'Registration failed');
+  }
+
+  return (
+    <Layout>
+      <h2>Register</h2>
+      <form onSubmit={submit}>
+        <input placeholder="Email" value={email} onChange={(e)=>setEmail(e.target.value)} />
+        <input placeholder="Password" type="password" value={password} onChange={(e)=>setPassword(e.target.value)} />
+        <button>Register</button>
+      </form>
+    </Layout>
+  );
+}
+
+frontend/pages/dashboard.tsx
+----------------------------
+import Layout from '../components/Layout';
+import useSWR from 'swr';
+import { fetcher } from '../lib/api';
+
+export default function Dashboard() {
+  const { data } = useSWR('/users', fetcher);
+  const users = data?.users || [];
+  return (
+    <Layout>
+      <h2>Dashboard</h2>
+      <div>
+        <h3>Users</h3>
+        <ul>
+          {users.map((u: any) => <li key={u.id}>{u.email} — {u.role}</li>)}
+        </ul>
+      </div>
+    </Layout>
+  );
+}
+
+frontend/pages/courses/[id].tsx
+------------------------------
+import { useRouter } from 'next/router';
+import Layout from '../../components/Layout';
+import useSWR from 'swr';
+import { fetcher, apiPost } from '../../lib/api';
+
+export default function CoursePage() {
+  const router = useRouter();
+  const { id } = router.query;
+  const { data } = useSWR(id ? `/courses/${id}` : null, fetcher);
+  const course = data?.course;
+
+  async function pay() {
+    const token = localStorage.getItem('token');
+    if (!token) return alert('Login first');
+    const res = await apiPost('/payments/init', { email: 'student@ecwaacademy.test', amount: course.price, userId: 'replace-user-id' }, token);
+    if (res.status === true || res.data) {
+      // client should redirect to paystack authorization_url in real app
+      alert('Payment initiated; check server response in console.');
+      console.log(res);
+    } else alert('Payment failed to init');
+  }
+
+  if (!course) return <Layout><p>Loading...</p></Layout>;
+  return (
+    <Layout>
+      <h2>{course.title}</h2>
+      <p>{course.description}</p>
+      <p>Price: ₦{(course.price / 100).toFixed(2)}</p>
+      <button onClick={pay}>Pay with Paystack (init)</button>
+    </Layout>
+  );
+}
+
+frontend/pages/api/authProxy.ts
+------------------------------
+import type { NextApiRequest, NextApiResponse } from 'next';
+
+export default async function handler(req: NextApiRequest, res: NextApiResponse) {
+  // Simple proxy for serverless usage if needed (optional).
+  res.status(200).json({ ok: true });
+}
+
+frontend/components/Layout.tsx
+-----------------------------
+import React from 'react';
+import Header from './Header';
+
+export default function Layout({ children }: { children: React.ReactNode }) {
+  return (
+    <div style={{ maxWidth: 900, margin: '0 auto', padding: 16 }}>
+      <Header />
+      <main>{children}</main>
+    </div>
+  );
+}
+
+frontend/components/Header.tsx
+-----------------------------
+import Link from 'next/link';
+
+export default function Header() {
+  return (
+    <header style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 16 }}>
+      <h2><Link href="/">ECWA Academy</Link></h2>
+      <nav>
+        <Link href="/login">Login</Link> | <Link href="/register">Register</Link>
+      </nav>
+    </header>
+  );
+}
+
+frontend/components/CourseCard.tsx
+---------------------------------
+export default function CourseCard({ course }: any) {
+  return (
+    <div style={{ border: '1px solid #eee', padding: 12 }}>
+      <h3>{course.title}</h3>
+      <p>{course.description}</p>
+      <p>₦{(course.price/100).toFixed(2)}</p>
+    </div>
+  );
+}
+
+frontend/lib/api.ts
+-------------------
+import axios from 'axios';
+
+const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:4000/api';
+export async function fetcher(url: string) {
+  const res = await axios.get(API_BASE + url).then(r => r.data);
+  return res;
+}
+
+export async function apiPost(path: string, body: any, token?: string) {
+  const headers: any = { 'Content-Type': 'application/json' };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  return axios.post(API_BASE + path, body, { headers }).then(r => r.data).catch(e => e.response?.data || { error: 'Request failed' });
+}
+
+frontend/lib/auth.ts
+--------------------
+export function getToken() {
+  return typeof window === 'undefined' ? null : localStorage.getItem('token');
+}
+
+frontend/styles/globals.css
+---------------------------
+html,body { padding: 0; margin: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial; }
+a { color: inherit; text-decoration: none; }
+* { box-sizing: border-box; }
+
+Root README update (append)
+---------------------------
+Add a short section to root README explaining frontend start:
+
+Frontend
+--------
+cd frontend
+npm install
+copy frontend/.env.local.example -> frontend/.env.local and set NEXT_PUBLIC_API_BASE_URL to your backend API (e.g., http://localhost:4000/api)
+npm run dev
+
+API endpoints used by frontend:
+- GET /api/courses
+- GET /api/courses/:id
+- POST /api/auth/register
+- POST /api/auth/login
+- GET /api/users (requires Authorization header)
+- POST /api/payments/init
