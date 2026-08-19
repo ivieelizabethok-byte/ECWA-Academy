@@ -1,0 +1,94 @@
+}
+
+src/utils/jwt.ts
+----------------
+import jwt from "jsonwebtoken";
+const SECRET = process.env.JWT_SECRET || "dev_secret";
+
+export function signToken(payload: any) {
+  return jwt.sign(payload, SECRET, { expiresIn: "30d" });
+}
+
+export function verifyToken(token: string) {
+  return jwt.verify(token, SECRET) as any;
+}
+
+src/utils/paystack.ts
+---------------------
+import fetch from "node-fetch";
+
+const PAYSTACK_SECRET = process.env.PAYSTACK_SECRET_KEY || "";
+
+export async function initializeTransaction({ email, amount, metadata }: { email: string; amount: number; metadata?: any }) {
+  const res = await fetch("https://api.paystack.co/transaction/initialize", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${PAYSTACK_SECRET}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      email,
+      amount,
+      metadata,
+    }),
+  });
+  return res.json();
+}
+
+export async function verifyTransaction(reference: string) {
+  const res = await fetch(`https://api.paystack.co/transaction/verify/${encodeURIComponent(reference)}`, {
+    method: "GET",
+    headers: { Authorization: `Bearer ${PAYSTACK_SECRET}` },
+  });
+  return res.json();
+}
+
+docker/Dockerfile
+-----------------
+FROM node:18-alpine
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci --production
+COPY . .
+RUN npm run build
+EXPOSE 4000
+CMD ["node", "dist/server.js"]
+
+docker/docker-compose.yml
+-------------------------
+version: "3.8"
+services:
+  db:
+    image: postgres:15
+    environment:
+      POSTGRES_DB: ecwa_academy
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+  app:
+    build: ..
+    depends_on:
+      - db
+    environment:
+      DATABASE_URL: "postgresql://postgres:password@db:5432/ecwa_academy?schema=public"
+      JWT_SECRET: "dev_secret"
+      PAYSTACK_SECRET_KEY: ""
+    ports:
+      - "4000:4000"
+volumes:
+  db-data:
+
+Notes / next steps
+- If this looks good I will:
+  - Add the frontend (Next.js) codebase with API integration.
+  - Add Vercel deployment notes, Supabase/Postgres managed DB instructions, environment variable tips.
+  - Provide full git commit suggestions and a ready-to-run ZIP if you later want it.
+- After you paste these files into the repo, run:
+  - `npm install`
+  - `npx prisma generate`
+  - `npx prisma migrate dev --name init`
+  - `npm run prisma:seed`
+  - `npm run dev`
